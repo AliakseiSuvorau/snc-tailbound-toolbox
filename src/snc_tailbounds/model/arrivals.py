@@ -19,20 +19,29 @@ class Arrival(ABC):
 
 class SigmaRhoBoundedArrival(Arrival):
     @abstractmethod
-    def rate(self, theta: float | None) -> float:
+    def rho(self, theta: float | None) -> float:
         # rate must be implemented in subclass
         pass
 
     @abstractmethod
-    def burst(self, theta: float | None) -> float:
+    def sigma(self, theta: float | None) -> float:
         # burst must be implemented in subclass
         pass
 
     def curve(self, t: int, theta: float | None  = None, **_) -> float:
-        return self.rate(theta) * t + self.burst(theta) if t > 0 else 0.
+        return self.rho(theta) * t + self.sigma(theta) if t >= 0 else 0.
 
-    def err(self, sigma: float, **_) -> float:
-        return 0.
+    def err(self, sigma: float, theta: float | None = None, **_) -> float:
+        theta = self._check_theta(theta)
+        return math.exp(-theta * sigma)
+
+    @staticmethod
+    def _check_theta(theta: float | None) -> float:
+        if theta is None:
+            raise InvalidParameterError("SigmaRhoBoundedArrival requires parameter `theta`")
+        if theta <= 0:
+            raise InvalidParameterError("theta must be strictly positive")
+        return theta
 
 
 class TokenBucketArrival(SigmaRhoBoundedArrival):
@@ -50,11 +59,14 @@ class TokenBucketArrival(SigmaRhoBoundedArrival):
         self.rate = rate
         self.burst = burst
 
-    def rate(self, theta: float | None = None) -> float:
+    def rho(self, theta: float | None = None) -> float:
         return self.rate
 
-    def burst(self, theta: float | None = None) -> float:
+    def sigma(self, theta: float | None = None) -> float:
         return self.burst
+
+    def err(self, sigma: float, theta: float | None = None, **_) -> float:
+        return 0.
 
 
 class DiscreteMMOOArrival(SigmaRhoBoundedArrival):
@@ -81,21 +93,6 @@ class DiscreteMMOOArrival(SigmaRhoBoundedArrival):
             warn("for zero-rate process better use `TokenBucketArrival`")
         self.peak_rate = peak_rate
 
-    @staticmethod
-    def _check_theta(theta: float | None) -> float:
-        if theta is None:
-            raise InvalidParameterError("DiscreteMMOOArrival requires parameter `theta`")
-        if theta <= 0:
-            raise InvalidParameterError("theta must be strictly positive")
-        return theta
-
-    def curve(self, t: int, theta: float | None = None, **_) -> float:
-        return self.rate(theta) * t + self.burst(theta) if t > 0. else 0.
-
-    def err(self, sigma: float, *, theta: float | None = None, **_) -> float:
-        theta = self._check_theta(theta)
-        return math.exp(-theta * sigma)
-
     def _spectral_radius(self, theta: float) -> float:
         off_on = self.stay_off + self.stay_on * math.exp(theta * self.peak_rate)
 
@@ -104,7 +101,7 @@ class DiscreteMMOOArrival(SigmaRhoBoundedArrival):
 
         return 0.5 * off_on * (1 + sqrt_part)
 
-    def rate(self, theta: float| None) -> float:
+    def rho(self, theta: float | None) -> float:
         theta = self._check_theta(theta)
         spectral_rad = self._spectral_radius(theta)
 
@@ -115,7 +112,7 @@ class DiscreteMMOOArrival(SigmaRhoBoundedArrival):
 
         return rho
 
-    def burst(self, theta: float | None) -> float:
+    def sigma(self, theta: float | None) -> float:
         theta = self._check_theta(theta)
         spectral_rad = self._spectral_radius(theta)
 

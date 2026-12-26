@@ -1,6 +1,6 @@
  # snc-tailbound-toolbox
 
-See [docs](docs/mathematical_documentation.pdf) for more information.
+See [docs](docs) for more information.
 
 ## Install
 

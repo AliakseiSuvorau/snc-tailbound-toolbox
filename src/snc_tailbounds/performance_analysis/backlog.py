@@ -31,7 +31,7 @@ def _check_interval_bounds(bounds: tuple, parameter_name: str, stability_conditi
     return lower_bound, upper_bound
 
 def _check_tb_arr_cr_serv(arrival: TokenBucketArrival, service: ConstantRateService):
-    if arrival.rate >= service.rate:
+    if arrival.rho() >= service.rate:
         raise InvalidParameterError("stability condition does not hold: service rate must be greater than arrival rate")
     if service.latency != 0:
         raise NotImplementedError("token bucket MGF bound is only defined for a zero-latency constant rate service")
@@ -65,10 +65,10 @@ def backlog_violation_tb_arr_cr_serv(B: float, arrival: TokenBucketArrival, serv
     if B < 0:
         raise InvalidParameterError("backlog bound must be non-negative")
 
-    excess = B - arrival.burst
+    excess = B - arrival.sigma()
     theta = _clip_to_bounds(1. / -excess, theta_bounds) if excess < 0 else theta_bounds[1]
 
-    log_error = -theta * excess - math.log(theta * (service.rate - arrival.rate))
+    log_error = -theta * excess - math.log(theta * (service.rate - arrival.rho()))
     if log_error >= 0:
         return BacklogResult(
             result=1.,
@@ -117,9 +117,9 @@ def backlog_bound_tb_arr_cr_serv(target_error: float, arrival: TokenBucketArriva
             message="Zero violation error cannot be achieved",
         )
 
-    theta = _clip_to_bounds(math.e / (target_error * (service.rate - arrival.rate)), theta_bounds)
+    theta = _clip_to_bounds(math.e / (target_error * (service.rate - arrival.rho())), theta_bounds)
 
     return BacklogResult(
-        result=max(0., arrival.burst - math.log(target_error * theta * (service.rate - arrival.rate)) / theta),
+        result=max(0., arrival.sigma() - math.log(target_error * theta * (service.rate - arrival.rho())) / theta),
         optimal_parameters={"theta": theta},
     )
